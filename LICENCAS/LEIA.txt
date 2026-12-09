@@ -12,7 +12,14 @@ ia/ort.wasm
   Arquivo ort-wasm-simd-threaded.jsep.wasm do pacote @huggingface/transformers 3.8.1.
   Licença: MIT (arquivo mit-onnxruntime.txt nesta pasta).
 
+ia/u2netp.onnx
+  Modelo de IA "U-2-Netp" (recorta o fundo de foto real: pet, pessoa, objeto).
+  Versão: BritishWerewolf/U-2-Netp, arquivo onnx/model.onnx, sem alteração.
+  Fonte: https://huggingface.co/BritishWerewolf/U-2-Netp (modelo original: U-2-Net, Xuebin Qin et al.)
+  Licença: Apache License 2.0 (arquivo apache-2.0.txt nesta pasta).
+
 Bibliotecas que o navegador baixa de fora quando o site abre (não estão nesta pasta):
   transformers.js 3.8.1 (Hugging Face) — Apache License 2.0
   three.js r128 — MIT
   tesseract.js 5.1.1 (leitor de texto) — Apache License 2.0
+  onnxruntime-web 1.22.0 (motor do recorte por IA) — MIT
