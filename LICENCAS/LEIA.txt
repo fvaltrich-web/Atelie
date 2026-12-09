@@ -23,3 +23,4 @@ Bibliotecas que o navegador baixa de fora quando o site abre (não estão nesta 
   three.js r128 — MIT
   tesseract.js 5.1.1 (leitor de texto) — Apache License 2.0
   onnxruntime-web 1.22.0 (motor do recorte por IA) — MIT
+  Modelo SlimSAM-77 "Xenova/slimsam-77-uniform" (clique com IA no editor; baixado do Hugging Face na 1ª vez) — Apache License 2.0
