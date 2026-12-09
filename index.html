@@ -9808,7 +9808,7 @@ function cpG9Velha(an,nota){ return '<b>Fidelidade à foto: '+(nota==null?'—':
 function cpG9Nota(an,nota){ if(window.__cpG9===false) return cpG9Velha(an,nota);
   try{ const R=cpRegua(an,state.img); if(!R) return cpG9Velha(an,nota); const n=Math.max(0,Math.min(100,Math.round(R.r))), pal=n>=80?'ótima':n>=72?'boa':n>=64?'razoável':'fraca';
     window.__cpG9Info={nota:n,regua:R.r,fv:R.fv,fino:R.fino,antiga:nota,pal};
-    return '<b>Nota da peça: '+n+' de 100 ('+pal+')</b> <span class="cor-sub" title="Compara a foto com a peça como ela sai impressa (cores, bordas, traços e a sombra do relevo) e desconta o que fica fino demais para o bico 0,4">· nota antiga '+(nota==null?'—':nota+'%')+(R.fino>=0.05?' · partes finas '+String(R.fino.toFixed(1)).replace('.',',')+'%':'')+'</span>'; }
+    return '<b>Nota da peça: '+n+' de 100 ('+pal+')</b> <span class="cor-sub" title="Compara a foto com a peça como ela sai impressa (cores, bordas, traços e a sombra do relevo) e desconta o que fica fino demais para o bico 0,4">'+(R.fino>=0.05?'· partes finas '+String(R.fino.toFixed(1)).replace('.',',')+'%':'')+'</span>'; }
   catch(e){ window.__cpG9Info={erro:String(e&&e.message||e)}; return cpG9Velha(an,nota); } }
 /* ===== G11 comparar com a foto: deslizar (antes/depois) ou lado a lado; a peça aparece com a sombra do relevo, como sai impressa. Desliga: window.__cpCompara=false ===== */
 function cpComparaAbre(){ const u=cpSt.ultimo; if(!u||!u.an){ toast('Gere a peça primeiro.'); return; } const an=u.an, w=an.w2, h=an.h2;
@@ -9852,13 +9852,21 @@ function cpG10Menos(an){ const w=an.w2, h=an.h2, N=w*h, L2=an.L2, area=new Map()
   for(let i=0;i<N;i++){ if(L2[i]!==k) continue; const x=i%w; for(const j of [x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w]){ if(j<0||j>=N) continue; const v=L2[j]; if(v!==k&&v!==255) viz.set(v,(viz.get(v)||0)+1); } }
   let para=-1,nv=0; viz.forEach((v,c)=>{ if(v>nv){ nv=v; para=c; } }); if(para<0) return null; const L=L2.slice(); for(let i=0;i<N;i++) if(L[i]===k) L[i]=para;
   return {an:Object.assign({},an,{L2:L,ordem:an.ordem.filter(q=>q!==k),__fm:null}),k,para,pct:+(area.get(k)/tot*100).toFixed(1)}; }
-function cpG10Monta(an,img){ const t0=performance.now(), C=[], A=cpRegua(an,img); if(!A) return null; const nA=cpG10Cores(an);
+/* G10b: toda versão é medida já com a fresta mínima (G12), como sai no 3D; sem isso as partes finas que a fresta corrige pesavam na régua.
+   mul = quanto a peça cresce (versão "maior": mm por ponto cresce junto). */
+function cpG10Reg(an,img,mul){ let a=an; try{ const k=cpSt.info&&+cpSt.info.kmm; if(k>0&&window.__cpG10Fresta!==false){ const r=cpFresta(an,k*(mul||1)); if(r&&r.an) a=r.an; } }catch(e){} return cpRegua(a,img); }
+function cpG10Monta(an,img){ const t0=performance.now(), C=[], A=cpG10Reg(an,img); if(!A) return null; const nA=cpG10Cores(an);
   C.push({id:'atual',an,reg:A,cores:nA,nome:'Atual',por:'a peça que está na tela'});
   if(nA<4&&cpSt.luz==null&&window.__cpLuz==null){ const c=Object.assign({},an,{avisos:[]}), li=window.__cpLuzInfo, g0=window.__cpTom4Ganho; window.__cpTom4Ganho=1; let inf=null;
     try{ inf=cpTom4(c,img,true); }catch(e){} finally{ if(g0===undefined) delete window.__cpTom4Ganho; else window.__cpTom4Ganho=g0; window.__cpLuzInfo=li; }
-    if(inf&&inf.ficou){ const R=cpRegua(c,img); if(R) C.push({id:'tom',an:c,reg:R,cores:nA+1,nome:'+1 cor de tom',tom:inf.ficou,por:'usa '+inf.ficou.fil+' para o tom '+(inf.ficou.lado<0?'mais escuro':'mais claro')+' de '+cpG10Nome(an,inf.ficou.k)+' (detalhe de sombra que sumia)'}); } }
+    if(inf&&inf.ficou){ const R=cpG10Reg(c,img); if(R) C.push({id:'tom',an:c,reg:R,cores:nA+1,nome:'+1 cor de tom',tom:inf.ficou,por:'usa '+inf.ficou.fil+' para o tom '+(inf.ficou.lado<0?'mais escuro':'mais claro')+' de '+cpG10Nome(an,inf.ficou.k)+' (detalhe de sombra que sumia)'}); } }
   /* −1 cor só aparece se perder pouco na régua (12 fotos: perdeu 3–51; u1 −3,1 sumiu a bandeira; u7 −5,9) */
-  const m=nA>=3?cpG10Menos(an):null; if(m){ const R=cpRegua(m.an,img); if(R&&R.r>=A.r-(window.__cpG10Menos!=null?+window.__cpG10Menos:4)) C.push({id:'menos',an:m.an,reg:R,cores:nA-1,nome:'1 cor a menos',menos:m,por:cpG10Nome(an,m.k)+' ('+String(m.pct).replace('.',',')+'% da peça) vira '+cpG10Nome(an,m.para)+': 1 troca de filamento a menos'}); }
+  const m=nA>=3?cpG10Menos(an):null; if(m){ const R=cpG10Reg(m.an,img); if(R&&R.r>=A.r-(window.__cpG10Menos!=null?+window.__cpG10Menos:4)) C.push({id:'menos',an:m.an,reg:R,cores:nA-1,nome:'1 cor a menos',menos:m,por:cpG10Nome(an,m.k)+' ('+String(m.pct).replace('.',',')+'% da peça) vira '+cpG10Nome(an,m.para)+': 1 troca de filamento a menos'}); }
+  /* G10b peça até 10% maior: só com tamanho automático, dentro da faixa do produto e se ainda sobra parte fina; o desenho é o mesmo, só diminui o que fica fino demais.
+     (volume leve/médio não entra: a G3/F18 mostrou ondinhas em vez do volume da foto e +34–44% de tempo, e medir exigiria refazer o 3D a cada versão) Desliga: window.__cpG10Maior=false */
+  try{ const pr=cpProd(), F={chaveiro:[45,70],trofeu:[120,180],medalha:[60,90]}[pr], t=+(cpSt.tam&&cpSt.tam[pr])||0, t2=F?Math.min(F[1],Math.round(t*1.1)):0;
+    if(window.__cpG10Maior!==false&&t>0&&t2>=t+2&&!(cpSt.tamManual&&cpSt.tamManual[pr])&&A.fino>=0.05){ const v0=cpSt.tam[pr]; let R=null; try{ cpSt.tam[pr]=t2; R=cpG10Reg(an,img,t2/t); }finally{ cpSt.tam[pr]=v0; }
+      if(R&&R.fino<A.fino) C.push({id:'maior',an,reg:R,cores:nA,nome:'Peça '+Math.round((t2/t-1)*100)+'% maior',tam:t2,de:t,por:'com '+t2+' mm (era '+t+' mm) as partes finas caem de '+String(A.fino).replace('.',',')+'% para '+String(R.fino).replace('.',',')+'% da peça'}); } }catch(e){}
   C.forEach(c=>{ c.dif=Math.round((c.reg.r-A.r)*10)/10; }); C.sort((a,b)=>b.reg.r-a.reg.r); return {C,best:C[0].id,ms:Math.round(performance.now()-t0)}; }
 function cpG10Chave(an){ let h=2166136261; const L=an.L2, st=Math.max(1,(L.length/4096)|0); for(let i=0;i<L.length;i+=st) h=Math.imul(h^L[i],16777619); return (an.key||'')+'|'+an.nc+'|'+L.length+'|'+h; }
 /* chamada depois de cada desenho do painel: usa o resultado guardado ou testa quando o site parar (1 s sem calcular) */
@@ -9889,9 +9897,10 @@ function cpG10Usa(c,res,sozinho){ const base=res.base; if(!base||base!==cpSt.an)
   if(c.id==='tom'){ const A=c.an, novo=A.nc-1, nc=base.nc, L=base.L2.slice(); if(A.L2.length!==L.length){ toast('Não consegui usar esta versão.'); return; } for(let i=0;i<L.length;i++) if(A.L2[i]===novo) L[i]=nc;
     const o=base.ordem.slice(), pos=o.indexOf(c.tom.k); o.splice(pos<0?o.length:pos+1,0,nc); Object.assign(base,{L2:L,classes:base.classes.concat([A.classes[novo]]),nc:nc+1,ordem:o,orig:A.orig||base.orig,fiel:A.fiel||base.fiel,__fm:null}); }
   else if(c.id==='menos'){ const {k,para}=c.menos, L=base.L2.slice(); for(let i=0;i<L.length;i++) if(L[i]===k) L[i]=para; Object.assign(base,{L2:L,ordem:base.ordem.filter(q=>q!==k),__fm:null}); }
+  else if(c.id==='maior'){ if(!('tamMin' in G10.snap)) G10.snap.tamMin=cpSt.tamMin; cpSt.tamMin={key:base.key+cpProd(),v:c.tam}; }
   else return;
   window.__cpG10Info=Object.assign(window.__cpG10Info||{},{usou:c.id,sozinho:!!sozinho}); if(sozinho){ try{ const a0=res.C.find(x=>x.id==='atual'); (base.avisos||(base.avisos=[])).push('Escolhi sozinho a versão "'+c.nome+'" (régua '+String(a0?a0.reg.r:'?').replace('.',',')+' → '+String(c.reg.r).replace('.',',')+'): '+c.por+'.'); }catch(e){} } G10.k=null; G10.res=null; toast((sozinho?'Escolhi sozinho a versão "':'Usei a versão "')+c.nome+'": refazendo o 3D.'); try{ schedule(true); }catch(e){} }
-function cpG10Volta(){ const s=G10.snap, base=cpSt.an; if(!s||!base||s.key!==base.key) return; Object.assign(base,{L2:s.L2,classes:s.classes,nc:s.nc,ordem:s.ordem,orig:s.orig,fiel:s.fiel,luz:s.luz,__fm:null}); G10.snap=null; G10.k=null; G10.res=null;
+function cpG10Volta(){ const s=G10.snap, base=cpSt.an; if(!s||!base||s.key!==base.key) return; Object.assign(base,{L2:s.L2,classes:s.classes,nc:s.nc,ordem:s.ordem,orig:s.orig,fiel:s.fiel,luz:s.luz,__fm:null}); if('tamMin' in s) cpSt.tamMin=s.tamMin; G10.snap=null; G10.k=null; G10.res=null;
   window.__cpG10Info=Object.assign(window.__cpG10Info||{},{voltou:true}); toast('Voltei à versão original: refazendo o 3D.'); try{ schedule(true); }catch(e){} }
 function corExtras(){ const an=cpSt.an, cl=document.getElementById('cpCores'); if(!an||!cl) return; const rows=[...cl.querySelectorAll('.cprow')]; const nome=k=>(cpFilFiel(an,k)||'cor').toLowerCase();
   an.ordem.forEach((k,r)=>{ const row=rows[r]; if(!row||row.querySelector('.cor-x')) return; const c=an.classes[k], hexF=cpSt.cores[k]||cpHexFiel(an,k), de=corDE(c.foto,hexF), sug=cpSugereFiel(c.foto);
