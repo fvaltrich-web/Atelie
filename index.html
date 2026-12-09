@@ -5715,6 +5715,32 @@ function cpZonasAchar(o){ const t0=performance.now(), {nN,alto,Fc,outras,g,Fsil,
     const dMin=-Math.max(0,+((q.L+1)*passo-0.4).toFixed(1)), d=Math.max(dMin,Math.min(2,+za[nz]||0)), cl=an.classes[q.k]||{};
     Z.push({n:nz,k:q.k,L:q.L,F,d,nome:'Zona '+nz}); lista.push({n:nz,k:q.k,nivel:q.L,area:Math.round(q.n*c*c),d,dMin,hex:corDe(q.k),cor:cl.fil||corDe(q.k)}); });
   return {Z,info:{n:Z.length,key:an.key,lista,ms:Math.round(performance.now()-t0)}}; }
+/* ===== G12 fresta mínima: linha de uma cor mais baixa (ex.: o contorno escuro entre os dentes) apertada entre cores mais altas, mais fina que 0,4 mm,
+   some na impressão (o bico 0,4 fecha o vão). Aqui a linha fica com 0,4 mm: a partir do meio dela, a cor da linha avança 0,2 mm para cada lado
+   sobre a cor mais alta. Só mexe nas linhas finas entre cores mais altas (a borda da peça e o resto do desenho ficam iguais). Se fosse mexer em mais
+   de 3% da peça, não faz nada. Desliga: window.__cpFresta=false; largura: window.__cpFrestaMm (padrão 0,4). ===== */
+function cpFresta(an,kmm){ if(window.__cpFresta===false||!an||!an.L2||!(kmm>0)) return null; const Wm=+(window.__cpFrestaMm||0.4), h=Wm/2/kmm; if(h<1) return null;
+  const w=an.w2, H=an.h2, N=w*H, L=an.L2.slice(), ord=an.ordem; if(!ord||ord.length<2) return null; const rk=new Int16Array(256).fill(-1); ord.forEach((k,i)=>{ rk[k]=i; });
+  let nIn=0; for(let i=0;i<N;i++) if(L[i]!==255) nIn++; const lim=Math.max(50,nIn*0.03); let mud=0, nCr=0;
+  const src=new Int32Array(N), q=new Int32Array(N);
+  for(let r=0;r<ord.length-1;r++){
+    const alto=new Uint8Array(N); let na=0; for(let i=0;i<N;i++){ const v=L[i]; if(v!==255&&rk[v]>r){ alto[i]=1; na++; } } if(!na) continue;
+    const D=edt(alto,w,H); /* distância (px) até a cor mais alta mais perto */
+    const nuc=new Uint8Array(N); let nn=0; for(let i=0;i<N;i++) if(!alto[i]&&D[i]>=h){ nuc[i]=1; nn++; } /* onde cabe o círculo de 0,4 mm (o fundo de fora conta como livre) */
+    const Dn=nn?edt(nuc,w,H):null; let qa=0;
+    src.fill(-1);
+    for(let y=1;y<H-1;y++) for(let x=1;x<w-1;x++){ const i=y*w+x, v=L[i]; if(v===255||alto[i]) continue; if(Dn&&Dn[i]<=h+1) continue; /* largo o bastante */
+      const d=D[i]; if(d>h*0.9) continue; /* meio da linha: nenhum vizinho bem mais longe da cor alta (borda de área larga tem) */
+      const mx=Math.max(D[i-1],D[i+1],D[i-w],D[i+w],D[i-w-1],D[i-w+1],D[i+w-1],D[i+w+1]); if(d>=mx-0.5){ src[i]=i; q[qa++]=i; nCr++; } }
+    if(!qa) continue;
+    /* espalha a partir do meio da linha até h px, pintando só o que é mais alto com a cor da linha */
+    const h2=(h+0.5)*(h+0.5); let qi=0; const mudR=[];
+    while(qi<qa){ const i=q[qi++], s=src[i], sx=s%w, sy=(s/w)|0, x=i%w, y=(i/w)|0;
+      for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){ if(!dx&&!dy) continue; const xx=x+dx, yy=y+dy; if(xx<0||yy<0||xx>=w||yy>=H) continue; const j=yy*w+xx; if(src[j]>=0) continue; if(L[j]===255) continue;
+        const ex=xx-sx, ey=yy-sy; if(ex*ex+ey*ey>h2) continue; src[j]=s; q[qa++]=j; if(alto[j]) mudR.push(j,L[s]); } }
+    for(let t=0;t<mudR.length;t+=2){ L[mudR[t]]=mudR[t+1]; } mud+=mudR.length/2; if(mud>lim) return {an:null,info:{desistiu:true,px:mud,lim:Math.round(lim)}}; }
+  if(!mud) return null;
+  const mm2=mud*kmm*kmm; return {an:Object.assign({},an,{L2:L}),info:{px:mud,mm2:+mm2.toFixed(2),crista:nCr,pct:+(mud/nIn*100).toFixed(2)},aviso:'Linhas finas entre cores alargadas para '+String(Wm).replace('.',',')+' mm ('+mm2.toFixed(1).replace('.',',')+' mm²): mais finas que isso somem no bico 0,4.'}; }
 async function genCopia(fin,tk){ window.GEO_SMOOTH=0; window.GEO_SNAP=false;
   let an=await cpGarante(tk); const anBase=an, comEd=!!(cpSt.edicao&&cpSt.edicao.base===anBase); if(an.fiel&&an.fiel.nota<(window.__cpNotaMais||80)&&!cpSt.confMais&&!window.__semAutoMais&&!an.arteplana&&!an._autoMais){ an._autoMais=true; cpSt.confMais=true; cpSt.anKey=null; setTimeout(()=>{ try{ toast('Nota baixa: conferindo mais vezes com a foto sozinho'); schedule(true); }catch(e){} },60); } let __auto=''; if(!(cpSt.letreiro&&String(cpSt.letreiro).trim())&&cpSt.lerAuto===true&&typeof letLerAuto==='function'){ try{ __auto=await letLerAuto(an)||''; }catch(e){} } const __txt=(cpSt.letreiro&&String(cpSt.letreiro).trim())?cpSt.letreiro:__auto; if(__txt&&typeof cpLetreiro==='function'){ const ch=__txt; if(!(an._let&&an._let.txt===ch&&an._let.f===!!cpSt.letForcar&&an._let.n===(cpSt.trocaNome||''))) an._let={txt:ch,f:!!cpSt.letForcar,n:cpSt.trocaNome||'',r:await (async()=>{ const __o=cpSt.letForcar; if(__auto) cpSt.letForcar=true; try{ return await cpLetreiro(an,ch); } finally{ cpSt.letForcar=__o; } })(),auto:!!__auto}; const r=an._let.r; if(r&&r.info.some(q=>q.ok)&&an._let.dec==null&&typeof cpFidelidade==='function'){ try{ const f0=an.fiel||cpFidelidade(an,state.img), f1=cpFidelidade(Object.assign({},an,{L2:r.L2}),state.img); an._let.dec={f0:f0.nota,f1:f1.nota}; window.__cpLetDec=an._let.dec; if(!cpSt.letForcar&&f1.nota<f0.nota+0.5){ r.info.forEach(q=>{ if(q.ok){ q.ok=false; q.motivo='letras da foto mais fi'+String.fromCharCode(233)+'is'; } }); r.L2=an.L2; } else an.fielLetras=f1; }catch(e){} } if(r){ const ok=r.info.filter(q=>q.ok), nok=r.info.filter(q=>!q.ok); const av=[...an.avisos]; if(ok.length&&an._let&&an._let.auto) av.push('Li o texto sozinho: '+ok.map(q=>q.t).join(' / ')+'.'); if(ok.length) av.push('Letras perfeitas: '+ok.map(q=>q.t+' ('+q.fonte+')').join(', ')+'.'); if(nok.length) av.push('N'+String.fromCharCode(227)+'o achei na imagem: '+nok.map(q=>q.t).join(', ')+' (ficaram as letras da foto).'); window.__cpLetInfo=r.info; an=Object.assign({},an,{L2:r.L2,avisos:av}); } } const L2foto=an.L2; if(comEd&&typeof edAplica==='function'){ an=edAplica(an,cpSt.edicao.L2); an.avisos=[...an.avisos,'Usando suas corre'+String.fromCharCode(231,245)+'es do pincel.']; } if(typeof cpPremiumMapa==='function'){ const __lr=anBase._let&&anBase._let.r, __A=(an.L2&&window.__cpProtege!==false)?an.L2.slice():null; an=cpPremiumMapa(an,(__lr&&__lr.pint&&__lr.info.some(q=>q.ok))?__lr.pint:null); try{ if(__A&&an.L2&&an.L2.length===__A.length&&typeof cpRestauraSep==='function'){ const B=an.L2.slice(), r=cpRestauraSep(__A,B,an.w2,an.h2,an.classes.length,cpPxmm(an.w2,an.h2)); window.__cpSep2=r; if(r.sep||r.furos) an=Object.assign({},an,{L2:B}); } }catch(e){} } cpSt.ultimo={base:anBase,an,L2foto}; try{ if(typeof cpSuaveReg==='function') cpSuaveReg(an,anBase.L2); }catch(e){} if(typeof edBotao==='function') edBotao();
   const tro=state.logo.product==='trofeu', chav=state.logo.product==='chaveiro', warns=[...an.avisos], info={};
@@ -5735,6 +5761,7 @@ async function genCopia(fin,tk){ window.GEO_SMOOTH=0; window.GEO_SNAP=false;
   if(cpSt.espessura>0){ T=cpSt.espessura; Tfonte='manual'; }
   info.T={v:+T.toFixed(2),fonte:Tfonte,bruto:+Traw.toFixed(1)};
   const dz={}; ordem.slice(1).forEach(k=>{ dz[k]=cpSt.alt[k]>0?Math.max(0.4,cpSt.alt[k]):(chav?0.8:1.0); });
+  /* G12 fresta mínima */ { const t0=performance.now(); try{ const r=cpFresta(an,kmm); if(r&&r.an){ an=r.an; if(cpSt.ultimo&&cpSt.ultimo.base===anBase) cpSt.ultimo.an=an; if(r.aviso) warns.push(r.aviso); info.fresta=r.info; } window.__cpFrestaInfo=Object.assign({ms:Math.round(performance.now()-t0)},r?r.info:{nada:true}); }catch(e){ window.__cpFrestaInfo={erro:String(e&&e.message||e)}; } }
   /* G2: furos da foto tapados + um furo só (no lugar do da foto, ou no clique) */ let __fzP=null; if(chav&&!tro&&cpFuroLiga()){ try{ const r=cpFuroPrep(an,kmm); if(r){ an=r.an; __fzP=r.P; warns.push(...r.avisos); info.furo=r.info; } }catch(e){ window.__cpFuroErro=String(e&&e.stack||e); __fzP=null; } }
   // área da placa (sem a base, no troféu)
   const yCorte=fotoBase?B.y0:an.h2; let x0=an.w2,x1=-1,y0=an.h2,y1=-1;
